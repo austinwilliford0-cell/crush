@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Sweet Cascade</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Quicksand:wght@700&display=swap');
+
+        :root {
+            --safe-top: env(safe-area-inset-top, 0px);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: #050508;
+            height: 100vh; /* Fallback for older browsers */
+            height: 100dvh;
+            margin: 0;
+            display: -webkit-box;
+            display: -ms-flexbox;
+            display: flex;
+            -webkit-box-orient: vertical;
+            -webkit-box-direction: normal;
+            -ms-flex-direction: column;
+            flex-direction: column;
+            -webkit-box-align: center;
+            -ms-flex-align: center;
+            align-items: center;
+            overflow: hidden;
+            touch-action: none;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+
+        .game-container {
+            width: 100%;
+            height: 100%;
+            max-width: 450px;
+            padding: calc(var(--safe-top) + 10px) 15px calc(var(--safe-bottom) + 15px) 15px;
+            display: -webkit-box;
+            display: -ms-flexbox;
+            display: flex;
+            -webkit-box-orient: vertical;
+            -webkit-box-direction: normal;
+            -ms-flex-direction: column;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .board-wrapper {
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            position: relative;
+            background: #111;
+            border-radius: 16px;
+            border: 2px solid #222;
+            overflow: hidden; 
+        }
+
+        /* Fallback for aspect-ratio on very old browsers */
+        @supports not (aspect-ratio: 1 / 1) {
+            .board-wrapper::before {
+                content: "";
+                display: block;
+                padding-top: 100%;
+            }
+            #game-board {
+                position: absolute;
+                top: 0; left: 0; right: 0; bottom: 0;
+            }
+        }
+
+        #game-board {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            -webkit-transform: translateZ(0);
+            transform: translateZ(0);
+        }
+
+        .item {
+            position: absolute;
+            width: 11.111%;
+            height: 11.111%;
+            display: -webkit-box;
+            display: -ms-flexbox;
+            display: flex;
+            -webkit-box-pack: center;
+            -ms-flex-pack: center;
+            justify-content: center;
+            -webkit-box-align: center;
+            -ms-flex-align: center;
+            align-items: center;
+            font-size: 8vw;
+            cursor: pointer;
+            will-change: transform;
+            -webkit-transition: -webkit-transform 0.25s ease-out;
+            transition: transform 0.25s ease-out;
+            z-index: 2;
+            -webkit-transform: translateZ(0);
+            transform: translateZ(0);
+        }
+
+        @media (min-width: 450px) { .item { font-size: 38px; } }
+
+        .item.moving { 
+            -webkit-transition: -webkit-transform 0.15s ease-in-out; 
+            transition: transform 0.15s ease-in-out; 
+        }
+        .item.falling { 
+            -webkit-transition: -webkit-transform 0.35s ease-in; 
+            transition: transform 0.35s ease-in; 
+        }
+        .item.selected { 
+            -webkit-transform: translate3d(var(--tx), var(--ty), 0) scale(1.2) !important; 
+            transform: translate3d(var(--tx), var(--ty), 0) scale(1.2) !important; 
+            z-index: 50; 
+        }
+
+        .score-popup {
+            position: absolute;
+            color: #fff;
+            font-family: 'Fredoka+One', cursive;
+            font-size: 1.1rem;
+            pointer-events: none;
+            z-index: 100;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+            -webkit-animation: scoreFloat 0.6s ease-out forwards;
+            animation: scoreFloat 0.6s ease-out forwards;
+        }
+
+        @-webkit-keyframes scoreFloat {
+            0% { -webkit-transform: translate3d(0, 0, 0); transform: translate3d(0, 0, 0); opacity: 0; }
+            20% { opacity: 1; }
+            100% { -webkit-transform: translate3d(0, -50px, 0); transform: translate3d(0, -50px, 0); opacity: 0; }
+        }
+
+        @keyframes scoreFloat {
+            0% { -webkit-transform: translate3d(0, 0, 0); transform: translate3d(0, 0, 0); opacity: 0; }
+            20% { opacity: 1; }
+            100% { -webkit-transform: translate3d(0, -50px, 0); transform: translate3d(0, -50px, 0); opacity: 0; }
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #1a1a1a;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background: #00e5ff;
+            width: 0%;
+            -webkit-transition: width 0.3s ease;
+            transition: width 0.3s ease;
+        }
+
+        .ui-panel {
+            background: #111;
+            border-radius: 16px;
+            padding: 10px;
+            border: 1px solid #222;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="flex justify-between items-center text-white px-1">
+            <div class="text-left">
+                <p class="text-[9px] text-gray-500 font-bold uppercase">Stage</p>
+                <p class="text-xl font-bold" id="lvl-display">1</p>
+            </div>
+            <div class="text-center">
+                <p class="text-[9px] text-gray-500 font-bold uppercase">Score</p>
+                <p class="text-3xl font-black text-yellow-400" id="score-display">0</p>
+            </div>
+            <div class="text-right">
+                <p class="text-[9px] text-gray-500 font-bold uppercase">Moves</p>
+                <p class="text-xl font-bold" id="moves-display">25</p>
+            </div>
+        </div>
+
+        <div class="progress-bar"><div id="progress-fill" class="progress-fill"></div></div>
+
+        <div class="board-wrapper">
+            <div id="game-board"></div>
+        </div>
+
+        <div class="ui-panel flex justify-between items-center">
+            <div class="flex gap-2">
+                <button id="mute-btn" class="w-10 h-10 rounded-lg bg-zinc-800 text-white flex justify-center items-center">🔊</button>
+                <button id="shuffle-btn" class="px-4 h-10 rounded-lg bg-zinc-800 text-white font-bold text-xs flex justify-center items-center">SHUFFLE</button>
+            </div>
+            <div class="text-right">
+                <p class="text-[9px] text-gray-500 font-bold uppercase">Goal</p>
+                <p id="target-display" class="text-lg font-bold text-cyan-400">1,000</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-modal" class="fixed inset-0 z-[1000] bg-black/80 flex items-center justify-center hidden">
+        <div class="bg-zinc-900 p-8 rounded-3xl text-center w-72 border border-zinc-700">
+            <h2 id="modal-title" class="text-2xl font-bold text-white mb-2">Clear!</h2>
+            <p id="modal-text" class="text-gray-400 mb-6 text-sm"></p>
+            <button id="modal-btn" class="w-full py-3 bg-cyan-500 text-black rounded-xl font-bold">NEXT</button>
+        </div>
+    </div>
+
+    <script>
+        const GRID = 9;
+        const CANDIES = ['🍎', '🍇', '🍊', '🍓', '🍋', '🫐'];
+        
+        const AudioSys = {
+            ctx: null, 
+            muted: false,
+            init: function() { 
+                if(!this.ctx) {
+                    var AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext(); 
+                }
+                // Fix for Safari requiring resume after interaction
+                if(this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            },
+            play: function(f, t, d, v) {
+                if(!this.ctx || this.muted) return;
+                var o = this.ctx.createOscillator(); 
+                var g = this.ctx.createGain();
+                o.type = t; 
+                o.frequency.setValueAtTime(f, this.ctx.currentTime);
+                g.gain.setValueAtTime(v, this.ctx.currentTime);
+                g.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + d);
+                o.connect(g); 
+                g.connect(this.ctx.destination);
+                o.start(); 
+                o.stop(this.ctx.currentTime + d);
+            },
+            playSwap: function() { this.play(300, 'sine', 0.1, 0.05); },
+            playPop: function(combo) { this.play(250 + (combo * 50), 'sine', 0.15, 0.08); },
+            playThud: function() { this.play(100, 'sine', 0.1, 0.03); }
+        };
+
+        var state = { level: 1, score: 0, moves: 25, target: 1000, board: [], processing: false, selected: null, combo: 0 };
+        var boardEl = document.getElementById('game-board');
+
+        function updateStyle(candy) {
+            var tx = candy.c * 100; 
+            var ty = candy.r * 100;
+            candy.el.style.setProperty('--tx', tx + '%'); 
+            candy.el.style.setProperty('--ty', ty + '%');
+            candy.el.style.transform = 'translate3d(' + tx + '%, ' + ty + '%, 0)';
+            candy.el.style.webkitTransform = 'translate3d(' + tx + '%, ' + ty + '%, 0)';
+        }
+
+        function createCandy(r, c, type) {
+            var t = type || CANDIES[Math.floor(Math.random() * CANDIES.length)];
+            var el = document.createElement('div'); 
+            el.className = 'item'; 
+            el.innerHTML = t;
+            el.style.left = '0'; 
+            el.style.top = '0'; 
+            boardEl.appendChild(el);
+            var obj = { r: r, c: c, type: t, el: el }; 
+            updateStyle(obj); 
+            return obj;
+        }
+
+        function init() {
+            AudioSys.init(); 
+            state.score = 0;
+            state.target = Math.floor(1000 * Math.pow(1.5, state.level - 1));
+            state.moves = Math.max(15, 30 - (state.level * 2));
+            state.board = []; 
+            boardEl.innerHTML = '';
+            for(var r=0; r<GRID; r++) {
+                state.board[r] = [];
+                for(var c=0; c<GRID; c++) state.board[r][c] = createCandy(r, c);
+            }
+            while(findMatches().length > 0) refreshAll();
+            updateUI();
+        }
+
+        function refreshAll() {
+            state.board.forEach(function(row) {
+                row.forEach(function(c) {
+                    c.type = CANDIES[Math.floor(Math.random() * CANDIES.length)];
+                    c.el.innerHTML = c.type;
+                });
+            });
+        }
+
+        function findMatches() {
+            var m = [];
+            for(var r=0; r<GRID; r++) {
+                for(var c=0; c<GRID-2; c++) {
+                    var b = state.board[r];
+                    if(b[c].type && b[c].type === b[c+1].type && b[c].type === b[c+2].type)
+                        m.push({r:r, c:c}, {r:r, c:c+1}, {r:r, c:c+2});
+                }
+            }
+            for(var c=0; c<GRID; c++) {
+                for(var r=0; r<GRID-2; r++) {
+                    if(state.board[r][c].type && state.board[r][c].type === state.board[r+1][c].type && state.board[r][c].type === state.board[r+2][c].type)
+                        m.push({r:r, c:c}, {r:r+1, c:c}, {r:r+2, c:c});
+                }
+            }
+            return m.filter(function(v, i, a) {
+                return a.findIndex(function(t) { return t.r === v.r && t.c === v.c; }) === i;
+            });
+        }
+
+        async function swap(r1, c1, r2, c2, back) {
+            state.processing = true;
+            var c1Obj = state.board[r1][c1]; 
+            var c2Obj = state.board[r2][c2];
+            AudioSys.playSwap();
+            
+            c1Obj.r = r2; c1Obj.c = c2; 
+            c2Obj.r = r1; c2Obj.c = c1;
+            c1Obj.el.classList.add('moving'); 
+            c2Obj.el.classList.add('moving');
+            updateStyle(c1Obj); 
+            updateStyle(c2Obj);
+            
+            await new Promise(function(r) { setTimeout(r, 220); });
+            state.board[r1][c1] = c2Obj; 
+            state.board[r2][c2] = c1Obj;
+            
+            if(!back) {
+                var matches = findMatches();
+                if(matches.length > 0) { 
+                    state.moves--; 
+                    state.combo = 0; 
+                    await processMatches(); 
+                } else { 
+                    await swap(r1, c1, r2, c2, true); 
+                }
+            }
+            c1Obj.el.classList.remove('moving'); 
+            c2Obj.el.classList.remove('moving');
+            state.processing = false; 
+            updateUI(); 
+            checkEnd();
+        }
+
+        async function processMatches() {
+            var matches = findMatches(); 
+            if(matches.length === 0) return;
+            AudioSys.playPop(state.combo);
+            
+            matches.forEach(function(m) {
+                var c = state.board[m.r][m.c]; 
+                if(!c.type) return;
+                c.el.style.transform += ' scale(0)';
+                c.el.style.webkitTransform += ' scale(0)';
+                c.el.style.opacity = '0';
+                var pts = 50 * (state.combo + 1); 
+                state.score += pts;
+                popScore(m.r, m.c, pts); 
+                c.type = null;
+            });
+            
+            state.combo++; 
+            await new Promise(function(r) { setTimeout(r, 200); });
+            await applyGravity(); 
+            await processMatches();
+        }
+
+        async function applyGravity() {
+            var falls = [];
+            for(var c=0; c<GRID; c++) {
+                var empty = 0;
+                for(var r=GRID-1; r>=0; r--) {
+                    if(!state.board[r][c].type) empty++;
+                    else if(empty > 0) {
+                        var obj = state.board[r][c]; 
+                        state.board[r+empty][c] = obj;
+                        state.board[r][c] = {type:null}; 
+                        obj.r = r+empty;
+                        obj.el.classList.add('falling'); 
+                        updateStyle(obj); 
+                        falls.push(obj);
+                    }
+                }
+                for(var i=0; i<empty; i++) {
+                    var row = empty - 1 - i; 
+                    var candy = createCandy(-1-i, c);
+                    state.board[row][c] = candy; 
+                    candy.r = row;
+                    (function(candyCopy) {
+                        setTimeout(function() { 
+                            candyCopy.el.classList.add('falling'); 
+                            updateStyle(candyCopy); 
+                        }, 20);
+                    })(candy);
+                    falls.push(candy);
+                }
+            }
+            if(falls.length > 0) { 
+                await new Promise(function(r) { setTimeout(r, 400); }); 
+                AudioSys.playThud(); 
+            }
+            falls.forEach(function(f) { f.el.classList.remove('falling'); });
+        }
+
+        function popScore(r, c, val) {
+            var el = document.createElement('div'); 
+            el.className = 'score-popup';
+            el.innerText = '+' + val; 
+            el.style.left = (c * 11.11) + '%'; 
+            el.style.top = (r * 11.11) + '%';
+            boardEl.appendChild(el); 
+            setTimeout(function() { el.remove(); }, 600);
+        }
+
+        function updateUI() {
+            document.getElementById('score-display').innerText = state.score.toLocaleString();
+            document.getElementById('moves-display').innerText = state.moves;
+            document.getElementById('lvl-display').innerText = state.level;
+            document.getElementById('target-display').innerText = state.target.toLocaleString();
+            document.getElementById('progress-fill').style.width = Math.min(100, (state.score / state.target) * 100) + '%';
+        }
+
+        function checkEnd() {
+            if(state.score >= state.target) {
+                showModal("Stage Clear!", "Nice job!", "NEXT", function() { state.level++; init(); });
+            } else if(state.moves <= 0) {
+                showModal("Out of Moves", "Try again!", "RETRY", init);
+            }
+        }
+
+        function showModal(t, b, btn, cb) {
+            document.getElementById('modal-title').innerText = t;
+            document.getElementById('modal-text').innerText = b;
+            var bEl = document.getElementById('modal-btn');
+            bEl.onclick = function() { 
+                document.getElementById('game-modal').classList.add('hidden'); 
+                cb(); 
+            };
+            document.getElementById('game-modal').classList.remove('hidden');
+        }
+
+        var sx, sy;
+        boardEl.addEventListener('touchstart', function(e) {
+            if(state.processing) return; 
+            AudioSys.init();
+            var t = e.touches[0]; 
+            var rect = boardEl.getBoundingClientRect();
+            var c = Math.floor((t.clientX - rect.left) / (rect.width / 9));
+            var r = Math.floor((t.clientY - rect.top) / (rect.height / 9));
+            if(r>=0 && r<GRID && c>=0 && c<GRID) {
+                state.selected = { r: r, c: c }; 
+                state.board[r][c].el.classList.add('selected');
+                sx = t.clientX; 
+                sy = t.clientY;
+            }
+        }, {passive: true});
+
+        window.addEventListener('touchmove', function(e) {
+            if(!state.selected || state.processing) return;
+            var t = e.touches[0]; 
+            var dx = t.clientX - sx; 
+            var dy = t.clientY - sy;
+            if(Math.abs(dx) > 30 || Math.abs(dy) > 30) {
+                var r = state.selected.r;
+                var c = state.selected.c;
+                state.board[r][c].el.classList.remove('selected');
+                var tr = r, tc = c;
+                if(Math.abs(dx) > Math.abs(dy)) tc += dx > 0 ? 1 : -1; 
+                else tr += dy > 0 ? 1 : -1;
+                if(tr>=0 && tr<GRID && tc>=0 && tc<GRID) swap(r, c, tr, tc);
+                state.selected = null;
+            }
+        }, {passive: true});
+
+        document.getElementById('shuffle-btn').onclick = function() { 
+            if(state.processing) return; 
+            state.moves--; 
+            refreshAll(); 
+            while(findMatches().length > 0) refreshAll(); 
+            updateUI(); 
+        };
+        
+        document.getElementById('mute-btn').onclick = function(e) {
+            AudioSys.muted = !AudioSys.muted;
+            e.target.innerText = AudioSys.muted ? '🔇' : '🔊';
+        };
+
+        window.onload = init;
+    </script>
+</body>
+</html>
